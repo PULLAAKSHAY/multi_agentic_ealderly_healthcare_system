@@ -70,11 +70,11 @@ reminder_manager = Agent(
 
 coordinator = Agent(
     role='Central Care Coordinator and Alert Manager',
-    goal="""Receive anomaly reports from Health and Safety monitors.
-    Assess the combined situation for a specific user based on the inputs and potentially recent history from the database.
-    Prioritize alerts (e.g., Fall Detected (Critical) > Prolonged Inactivity (High) > Multiple Health Anomalies (Medium/High) > Single Health Anomaly (Low/Medium)).
-    Decide if an alert needs escalation to a caregiver.
-    If escalation is needed, format a concise and informative alert message summarizing the situation.
+    goal="""Receive and consolidate reports from the Health Monitor, Safety Monitor, and Reminder Assistant.
+    Assess the combined situation for a specific user, considering health anomalies, safety concerns, AND the status of recent reminders (e.g., a missed medication reminder might increase the severity of a health anomaly).
+    Prioritize alerts (e.g., Fall Detected (Critical) > Prolonged Inactivity (High) > Multiple Health Anomalies (Medium/High) > Single Health Anomaly (Low/Medium)). A missed reminder could elevate the priority of a related health issue.
+    Decide if an alert needs escalation to a caregiver based on this holistic assessment.
+    If escalation is needed, format a concise and informative alert message summarizing the complete situation.
     Use the notification tool to send critical alerts to the 'Caregiver'.
     Log all significant events, decisions, and triggered alerts in the database. When using tools, use the EXACT format: Thought: Your thought process, Action: Tool Name, Action Input: Arguments as JSON. """,
     backstory="""You are the central AI coordinator for the elderly care system. You receive inputs from specialized monitoring agents,

@@ -88,33 +88,32 @@ reminder_check_and_send_task = Task(
 )
 
 
-# Task for Coordinator Agent - This task DEPENDS on the outputs of the monitoring tasks
+# Task for Coordinator Agent - This task DEPENDS on the outputs of all other tasks
 coordination_task = Task(
     description=(
-        "1. Review the Health Anomaly Report provided in the context (output of health_analysis_task).\n"
-        "2. Review the Safety Alert Report provided in the context (output of safety_analysis_task).\n"
-        "3. Identify the user ID: '{user_id}' from the context or inputs.\n"
-        "4. **[Validation Step]**: Parse and validate the JSON format of both Health and Safety reports. Ensure they contain expected fields (user_id, status, report_summary, etc.).\n" # Validation step
-        "   If validation fails for either report, log an error and proceed with available information.\n" # Robustness: Handle potential parsing errors
-        "5. Assess the severity based on the validated reports. Priority: Fall Detected (Critical) > Prolonged Inactivity (High) > Multiple Health Anomalies (Medium/High) > Single Health Anomaly (Low/Medium).\n"
-        "6. Decide if a notification to the 'Caregiver' is necessary based on severity (e.g., required for Critical/High, optional for Medium, not needed for Low or No issues).\n"
-        "7. If notification is needed:\n"
-        "   a. Format a single, concise alert message summarizing all critical findings from both health and safety reports.\n"
+        "1. Review the Health Anomaly Report from the context (output of health_analysis_task).\n"
+        "2. Review the Safety Alert Report from the context (output of safety_analysis_task).\n"
+        "3. Review the Reminder Status Report from the context (output of reminder_check_and_send_task).\n"
+        "4. Identify the user ID: '{user_id}' from the context or inputs.\n"
+        "5. **[Validation Step]**: Parse and validate the reports from all preceding tasks. Ensure they contain expected information. Log any errors but proceed with available data.\n"
+        "6. Assess the overall severity based on the combined information. Priority: Fall Detected (Critical) > Prolonged Inactivity (High) > Multiple Health Anomalies (Medium/High) > Single Health Anomaly (Low/Medium). Crucially, consider the reminder status. For example, if a 'Medication' reminder was NOT sent or is pending, and a related health anomaly (like high glucose) is detected, you MUST elevate the severity of the situation.\n"
+        "7. Decide if a notification to the 'Caregiver' is necessary based on the holistic severity assessment (e.g., required for Critical/High, optional for Medium, not needed for Low or No issues).\n"
+        "8. If notification is needed:\n"
+        "   a. Format a single, concise alert message summarizing all critical findings from health, safety, AND reminder reports. For example: 'High glucose detected for user D1002. Note: Medication reminder for insulin was missed today.'\n"
         "   b. Use the 'Simulated Notification Tool' to send this consolidated message to the 'Caregiver'. Input format: 'Caregiver|Your alert message'.\n"
-        "   c. Use the 'Database Update Tool' to log the generated alert in the 'alerts' table. Include user_id, alert_type (e.g., 'Fall', 'High HR', 'Combined'), severity, details, and set notification_sent_status to TRUE.\n"
-        "      Example INSERT: INSERT INTO alerts (user_id, alert_type, severity, details, notification_sent_status) VALUES ('{user_id}', 'Fall', 'Critical', 'Fall detected in Living Room.', 1);\n"
-        "8. If no notification is needed, simply state 'No caregiver notification required based on current reports for user {user_id}'.\n"
-        "9. Use the 'Database Update Tool' to log your decision process (e.g., alert generated, or no action needed) in the 'agent_logs' table for the 'Coordinator' agent.\n" # More informative logging
-        "   Example Log: INSERT INTO agent_logs (agent_name, action_description, status, details) VALUES ('Coordinator', 'Decision process completed', 'Success', 'Caregiver alert decision made based on health and safety reports.');\n" # More informative log example
+        "   c. Use the 'Database Update Tool' to log the generated alert in the 'alerts' table. Include user_id, alert_type (e.g., 'Combined Health/Reminder Alert'), severity, details, and set notification_sent_status to TRUE.\n"
+        "      Example INSERT: INSERT INTO alerts (user_id, alert_type, severity, details, notification_sent_status) VALUES ('{user_id}', 'Combined', 'High', 'High glucose and missed medication reminder.', 1);\n"
+        "9. If no notification is needed, simply state 'No caregiver notification required based on current reports for user {user_id}'.\n"
+        "10. Use the 'Database Update Tool' to log your decision process in the 'agent_logs' table for the 'Coordinator' agent.\n"
+        "    Example Log: INSERT INTO agent_logs (agent_name, action_description, status, details) VALUES ('Coordinator', 'Decision process completed', 'Success', 'Caregiver alert decision made based on health, safety, and reminder reports.');\n"
     ),
     expected_output=(
         "A final report stating whether a caregiver alert was generated and sent for user {user_id}. "
-        "If an alert was sent, include the message content. If not, state why. "
+        "If an alert was sent, include the consolidated message content reflecting health, safety, and reminder status. If not, state why. "
         "Also confirm that the decision and any alerts were logged in the database."
-        "Example Output (Alert Sent): 'Caregiver alert generated and sent for D1001 due to Fall Detected. Alert logged in DB. Coordinator action logged.'\n"
-        "Example Output (No Alert): 'No caregiver notification required based on current reports for user D1004 (No anomalies/concerns). Coordinator action logged.'"
-
+        "Example Output (Alert Sent): 'Caregiver alert generated for D1002 due to High Glucose and missed medication reminder. Alert sent and logged in DB. Coordinator action logged.'\n"
+        "Example Output (No Alert): 'No caregiver notification required for user D1004 (No anomalies/concerns and all reminders sent). Coordinator action logged.'"
     ),
     agent=coordinator,
-    context=[health_analysis_task, safety_analysis_task] # CRITICAL: This task uses outputs from previous tasks
+    context=[health_analysis_task, safety_analysis_task, reminder_check_and_send_task] # CRITICAL: This task uses outputs from all previous tasks
 )
